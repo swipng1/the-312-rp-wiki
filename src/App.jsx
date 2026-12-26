@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
-import { Shield, Crosshair, FlaskConical, Search, Dice5, ChevronRight, X } from "lucide-react";
+import { FlaskConical, Search, Dice5, X } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
 /*  DATA — swap this out for your real drop tables / skill trees      */
@@ -699,7 +699,16 @@ const CLASS_COLOR = {
 };
 
 // rarity order, best first — drives sorting and the legend
-const CLASS_ORDER = ["Mythic", "Legendary", "Epic", "Rare", "Uncommon", "Common"];
+const CLASS_ORDER = ["Mythic", "Legendary", "Epic", "Rare", "Uncommon", "Common"].filter((c) =>
+  CATALOG.some((i) => i.class === c)
+);
+
+// the thin line under a dropped item
+const CLASS_LINE = {
+  Common: "bg-slate-400", Uncommon: "bg-emerald-400", Rare: "bg-sky-400",
+  Epic: "bg-fuchsia-400", Legendary: "bg-orange-400", Mythic: "bg-yellow-300",
+};
+const classText = (c) => CLASS_COLOR[c].split(" ")[0];
 
 // Vite injects the real base path (e.g. "/the-312-rp-wiki/") here at build time,
 // so asset URLs work whether the site is hosted at a domain root or a subfolder.
@@ -747,30 +756,22 @@ function ItemArt({ item, className = "", fallbackSize = 28, fallbackClass = "tex
   );
 }
 
-function EvidenceTag({ item, spinning, onClick, large }) {
+// one item in the reel or in the drop results
+function EvidenceTag({ item, spinning, onClick, result }) {
   return (
     <button
       onClick={() => onClick(item)}
-      className={`relative flex h-full w-full flex-col items-stretch rounded-md border border-[#2A2F37] bg-[#14171C] overflow-hidden transition-transform duration-150 text-left ${spinning ? "scale-[0.97]" : "hover:border-[#454b55]"}`}
+      className={`group flex w-full flex-col text-left transition-opacity duration-150 ${spinning ? "opacity-60" : ""} ${result ? "drop-in" : ""}`}
     >
-      {item.tier && (
-        <div className={`absolute z-10 font-mono tracking-wider rounded-sm bg-black/60 border border-[#3a3f47] text-[#5B8FC7] rotate-3 ${large ? "top-2.5 right-2.5 text-[11px] px-2 py-1" : "top-1.5 right-1.5 text-[9px] px-1.5 py-0.5"}`}>
-          {item.tier.replace("Tier ", "T")}
-        </div>
-      )}
-      <div className={`flex items-center justify-center bg-[#0E1013] border-b border-[#2A2F37] overflow-hidden ${large ? "h-36" : "h-20"}`}>
-        <div className={spinning ? "opacity-70 animate-pulse" : ""}>
-          <ItemArt
-            item={item}
-            fallbackSize={large ? 44 : 26}
-            fallbackClass="text-[#5b6472]"
-            className={large ? "w-32 h-32" : "w-[72px] h-[72px]"}
-          />
-        </div>
+      <div className="w-full aspect-square flex items-center justify-center rounded-lg bg-[#14171C] overflow-hidden group-hover:bg-[#1E2126] transition-colors">
+        <ItemArt item={item} fallbackSize={32} fallbackClass="text-[#8B92A0]" className={item.cat === "Firearms" ? "w-full h-full max-w-[144px] max-h-[144px]" : "w-3/4 h-3/4 max-w-[120px]"} />
       </div>
-      <div className={large ? "p-3.5" : "p-2"}>
-        <div className={`font-semibold text-[#EDEEF0] leading-tight truncate ${large ? "text-[16px]" : "text-[12px]"}`}>{item.name}</div>
-        <div className={`font-mono mt-0.5 ${large ? "text-[12px]" : "text-[10px]"} ${CLASS_COLOR[item.class].split(" ")[0]}`}>{item.class}</div>
+      {result && <div className={`h-0.5 w-full mt-2 rounded-full ${CLASS_LINE[item.class]}`} />}
+      <div className={`w-full pt-2 ${result ? "" : "hidden sm:block"}`}>
+        <div className={`font-semibold text-[#EDEEF0] leading-tight truncate ${result ? "text-[14px]" : "text-[13px]"}`}>{item.name}</div>
+        {(result || item.cat === "Drugs") && (
+          <div className={`text-[12px] mt-0.5 ${classText(item.class)}`}>{item.class}</div>
+        )}
       </div>
     </button>
   );
@@ -784,40 +785,33 @@ function WinModal({ item, onClose }) {
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm rounded-lg border border-[#5B8FC7]/50 bg-[#0E1013] overflow-hidden shadow-[0_0_40px_-8px_rgba(91,143,199,0.5)]"
+        className="drop-in relative w-full max-w-sm max-h-[90vh] overflow-y-auto rounded-xl border border-[#2A2F37] bg-[#0E1013] p-5 text-center"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="relative h-40 flex items-center justify-center bg-[#14171C] border-b border-[#5B8FC7]/30">
-          <button onClick={onClose} className="absolute top-3 right-3 w-7 h-7 rounded-md border border-[#2A2F37] bg-[#0B0D10]/70 flex items-center justify-center text-[#8B92A0] hover:text-[#EDEEF0] transition-colors">
-            <X size={14} />
-          </button>
-          <div className="absolute top-3 left-3 text-[10px] font-mono tracking-[0.15em] uppercase px-1.5 py-0.5 rounded bg-black/60 border border-[#5B8FC7]/40 text-[#5B8FC7]">
-            Drop Result
-          </div>
-          <ItemArt item={item} fallbackSize={44} fallbackClass="text-[#5B8FC7]" className="w-28 h-28 rounded-lg" />
-        </div>
-        <div className="p-5 text-center">
-          <div className="text-[11px] font-mono tracking-[0.2em] uppercase text-[#5B8FC7] mb-1.5">You won</div>
-          <h3 className="text-[22px] font-bold text-[#EDEEF0] mb-1" style={{ fontFamily: "'Oswald', sans-serif" }}>{item.name}</h3>
-          <span className={`inline-block text-[11px] font-mono px-2 py-0.5 rounded border ${CLASS_COLOR[item.class]} mb-4`}>{item.class}</span>
-          <p className="text-[13px] text-[#8B92A0] leading-relaxed mb-5">{item.desc}</p>
-          <button
-            onClick={onClose}
-            className="w-full py-2.5 rounded-md bg-[#5B8FC7] text-[#0B0D10] font-semibold text-[13px] hover:bg-[#78A5D6] transition-colors"
-          >
-            Nice
-          </button>
-        </div>
+        <button onClick={onClose} aria-label="Close" className="absolute top-3 right-3 w-8 h-8 rounded-md flex items-center justify-center text-[#8B92A0] hover:text-[#EDEEF0] hover:bg-[#1E2126] transition-colors">
+          <X size={16} />
+        </button>
+        <div className="text-[14px] text-[#8B92A0] mb-4">You won</div>
+        <ItemArt item={item} fallbackSize={64} fallbackClass="text-[#8B92A0]" className="w-40 h-40 mx-auto" />
+        <div className={`h-0.5 w-40 mx-auto mt-3 rounded-full ${CLASS_LINE[item.class]}`} />
+        <h3 className="text-[26px] font-semibold text-[#EDEEF0] mt-4 leading-tight" style={{ fontFamily: "'Oswald', sans-serif" }}>{item.name}</h3>
+        <div className={`text-[13px] mt-1 mb-3 ${classText(item.class)}`}>{item.class}</div>
+        <p className="text-[14px] text-[#8B92A0] leading-relaxed mb-5">{item.desc}</p>
+        <button
+          onClick={onClose}
+          className="w-full py-3 rounded-lg bg-[#3D97F5] text-[#0B0D10] font-semibold text-[14px] hover:bg-[#6BB2FA] transition-colors"
+        >
+          Nice
+        </button>
       </div>
     </div>
   );
 }
 
-function SectionLabel({ eyebrow, title, desc, right }) {
+function SectionLabel({ title, desc, right }) {
   return (
     <div className="flex items-start justify-between gap-6 flex-wrap mb-6">
       <div>
-        <div className="text-[11px] font-mono tracking-[0.2em] uppercase text-[#5B8FC7] mb-2">{eyebrow}</div>
         <h2 className="text-3xl md:text-4xl font-bold text-[#EDEEF0] tracking-tight" style={{ fontFamily: "'Oswald', sans-serif" }}>{title}</h2>
         {desc && <p className="text-[#8B92A0] mt-2 max-w-xl text-[14px] leading-relaxed">{desc}</p>}
       </div>
@@ -833,11 +827,11 @@ function StatBar({ statKey, label, value }) {
   return (
     <div>
       <div className="flex items-center justify-between mb-1">
-        <span className="text-[11px] font-mono uppercase tracking-wide text-[#8B92A0]">{label}</span>
-        <span className="text-[11px] font-mono text-[#EDEEF0]">{value}{sc.unit}</span>
+        <span className="text-[12px] text-[#8B92A0]">{label}</span>
+        <span className="text-[12px] text-[#EDEEF0]">{value}{sc.unit}</span>
       </div>
       <div className="h-1.5 rounded-full bg-[#1E2126] overflow-hidden">
-        <div className="h-full rounded-full bg-[#5B8FC7]" style={{ width: `${pct}%` }} />
+        <div className="h-full rounded-full bg-[#3D97F5]" style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
@@ -845,7 +839,6 @@ function StatBar({ statKey, label, value }) {
 
 function DetailModal({ item, onClose }) {
   if (!item) return null;
-  const pillBase = "text-[11px] font-mono px-2.5 py-1 rounded-md border";
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm px-4"
@@ -857,17 +850,9 @@ function DetailModal({ item, onClose }) {
       >
         <div className="p-5">
           <div className="flex items-start justify-between mb-4">
-            <div className="flex gap-1.5 flex-wrap">
-              <span className={`${pillBase} ${CLASS_COLOR[item.class]}`}>{item.class}</span>
-              <span className={`${pillBase} text-[#8B92A0] border-[#2A2F37] bg-[#14171C]`}>
-                {CAT_NOUN[item.cat] ?? item.cat}
-              </span>
-              {item.tier && (
-                <span className={`${pillBase} text-[#8B92A0] border-[#2A2F37] bg-[#14171C]`}>{item.tier}</span>
-              )}
-              {item.cat === "Firearms" && item.ranked && (
-                <span className={`${pillBase} text-[#8B92A0] border-[#2A2F37] bg-[#14171C]`}>#{item.rank} of {COUNTS.Firearms}</span>
-              )}
+            <div className="text-[13px] text-[#8B92A0] pt-1">
+              <span className={classText(item.class)}>{item.class}</span>
+              {[item.kind ?? CAT_NOUN[item.cat], item.tier].filter(Boolean).map((t) => ` · ${t}`)}
             </div>
             <button onClick={onClose} className="w-7 h-7 shrink-0 rounded-md border border-[#2A2F37] bg-[#14171C] flex items-center justify-center text-[#8B92A0] hover:text-[#EDEEF0] transition-colors">
               <X size={14} />
@@ -876,18 +861,17 @@ function DetailModal({ item, onClose }) {
 
           {item.icon && (
             <div className="flex justify-center mb-4">
-              <ItemArt item={item} className="w-32 h-32 rounded-lg" />
+              <ItemArt item={item} className="w-36 h-36" />
             </div>
           )}
 
           <h3 className="text-[22px] font-bold text-[#EDEEF0] mb-1" style={{ fontFamily: "'Oswald', sans-serif" }}>{item.name}</h3>
-          {item.kind && <div className="text-[12px] font-mono text-[#5B8FC7] mb-3">{item.kind}</div>}
           <p className="text-[13px] text-[#8B92A0] leading-relaxed mb-5">{item.desc}</p>
 
           {item.stats && (
             <>
-              <div className="text-[11px] font-mono tracking-[0.2em] uppercase text-[#5B8FC7] mb-3">
-                {item.cat === "Firearms" ? "Combat Stats" : "Effects"}
+              <div className="text-[14px] font-semibold text-[#EDEEF0] mb-3">
+                {item.cat === "Firearms" ? "Combat stats" : "Effects"}
               </div>
               {item.cat === "Firearms" ? (
                 <div className="flex flex-col gap-3 mb-5">
@@ -899,10 +883,10 @@ function DetailModal({ item, onClose }) {
                 <div className="flex flex-col gap-2.5 mb-5">
                   {Object.entries(item.stats).map(([key, value]) => (
                     <div key={key} className="rounded-md border border-[#2A2F37] bg-[#14171C] px-3.5 py-2.5">
-                      <div className="text-[10px] font-mono tracking-[0.15em] uppercase text-[#8B92A0] mb-1">
+                      <div className="text-[12px] text-[#8B92A0] mb-1">
                         {STAT_LABELS[key] ?? key}
                       </div>
-                      <div className="text-[13.5px] font-medium text-[#EDEEF0] leading-relaxed">{value}</div>
+                      <div className="text-[14px] font-medium text-[#EDEEF0] leading-relaxed">{value}</div>
                     </div>
                   ))}
                 </div>
@@ -910,11 +894,7 @@ function DetailModal({ item, onClose }) {
             </>
           )}
 
-          <div className="flex gap-1.5 flex-wrap">
-            {item.tags.map((t) => (
-              <span key={t} className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-[#2A2F37] text-[#8B92A0]">{t}</span>
-            ))}
-          </div>
+          <div className="text-[13px] text-[#8B92A0]">{item.tags.join(" · ")}</div>
         </div>
       </div>
     </div>
@@ -924,12 +904,21 @@ function DetailModal({ item, onClose }) {
 /* ------------------------------------------------------------------ */
 /*  MAIN                                                                */
 /* ------------------------------------------------------------------ */
+const DROPS = [
+  { id: "supply", label: "Supply drop", count: 6 },
+  { id: "test", label: "Test drop", count: 3 },
+  { id: "single", label: "Single roll", count: 1 },
+];
+
 export default function IllegalHelperSite() {
   const [rollCat, setRollCat] = useState("Firearms");
   const [rollTier, setRollTier] = useState("Tier 1");
   const [rollSlots, setRollSlots] = useState(() => Array(8).fill(CATALOG[0]));
   const [spinning, setSpinning] = useState(false);
   const [wonItem, setWonItem] = useState(null);
+  const [drop, setDrop] = useState(null); // { id, label, count } of the current multi-roll
+  const [dropResults, setDropResults] = useState([]);
+  const [landed, setLanded] = useState(-1);
   const spinTimer = useRef(null);
 
   const [skillTab, setSkillTab] = useState("Faction");
@@ -949,6 +938,9 @@ export default function IllegalHelperSite() {
   useEffect(() => {
     if (spinning) return;
     setWonItem(null);
+    setDrop(null);
+    setDropResults([]);
+    setLanded(-1);
     if (rollPool.length === 0) {
       setRollSlots(Array(8).fill(null));
       return;
@@ -960,7 +952,7 @@ export default function IllegalHelperSite() {
   }, [rollCat, rollTier]);
 
   // clean up the spin interval if the component unmounts mid-roll
-  useEffect(() => () => clearInterval(spinTimer.current), []);
+  useEffect(() => () => clearTimeout(spinTimer.current), []);
 
   const trackSummary = useMemo(() => {
     const items = SKILLS[skillTab].items;
@@ -982,33 +974,60 @@ export default function IllegalHelperSite() {
     }).sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
   }, [catFilter, classFilter, kindFilter, query]);
 
-  function rollRandom() {
+  // rolls d.count items one after another; the same item can't land twice in one drop
+  function startDrop(d) {
     if (rollPool.length === 0 || spinning) return;
+    const total = Math.min(d.count, rollPool.length);
+    const randomItem = () => rollPool[Math.floor(Math.random() * rollPool.length)];
+    const won = [];
+    clearTimeout(spinTimer.current);
     setSpinning(true);
     setWonItem(null);
-    let ticks = 0;
-    clearInterval(spinTimer.current);
-    spinTimer.current = setInterval(() => {
-      ticks++;
-      setRollSlots((prev) =>
-        prev.map(() => rollPool[Math.floor(Math.random() * rollPool.length)])
-      );
-      if (ticks > 12) {
-        clearInterval(spinTimer.current);
-        setSpinning(false);
-        setRollSlots((prev) => {
-          const finalPrize = prev[Math.floor(Math.random() * prev.length)];
-          setWonItem(finalPrize);
-          return prev;
-        });
+    setDropResults([]);
+    setLanded(-1);
+    setDrop({ ...d, count: total });
+
+    const maxTicks = total === 1 ? 13 : 9;
+    const spin = (tick) => {
+      if (tick < maxTicks) {
+        setLanded(-1);
+        setRollSlots(Array.from({ length: 8 }, randomItem));
+        spinTimer.current = setTimeout(() => spin(tick + 1), 70);
+        return;
       }
-    }, 70);
+      const left = rollPool.filter((i) => !won.includes(i));
+      const prize = left[Math.floor(Math.random() * left.length)];
+      const at = Math.floor(Math.random() * 8);
+      won.push(prize);
+      setRollSlots((prev) => prev.map((x, i) => (i === at ? prize : x)));
+      setLanded(at);
+      if (total === 1) {
+        setSpinning(false);
+        setWonItem(prize);
+        return;
+      }
+      setDropResults([...won]);
+      if (won.length < total) spinTimer.current = setTimeout(() => spin(0), 380);
+      else setSpinning(false);
+    };
+    spin(0);
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0D10] text-[#EDEEF0]" style={{ fontFamily: "'Inter', sans-serif" }}>
+    <div className="min-h-screen tabular-nums bg-[#0B0D10] text-[#EDEEF0]" style={{ fontFamily: "'Inter', sans-serif" }}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+        @keyframes dropIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+        .drop-in { animation: dropIn 320ms cubic-bezier(0.22, 1, 0.36, 1); }
+        .hero-art { -webkit-mask-image: linear-gradient(to top, transparent, #000 28%); mask-image: linear-gradient(to top, transparent, #000 28%); }
+        @media (min-width: 768px) {
+          .hero-art {
+            -webkit-mask-image: linear-gradient(to right, transparent, #000 34%), linear-gradient(to top, transparent, #000 22%);
+            mask-image: linear-gradient(to right, transparent, #000 34%), linear-gradient(to top, transparent, #000 22%);
+            -webkit-mask-composite: source-in; mask-composite: intersect;
+          }
+        }
+        @media (prefers-reduced-motion: reduce) { .drop-in { animation: none; } }
       `}</style>
 
       <DetailModal item={activeItem} onClose={() => setActiveItem(null)} />
@@ -1016,11 +1035,11 @@ export default function IllegalHelperSite() {
 
       {/* NAV */}
       <div className="sticky top-0 z-30 backdrop-blur bg-[#0B0D10]/85 border-b border-[#1E2126]">
-        <div className="max-w-6xl mx-auto px-6 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <img src={`${ASSET_BASE}assets/watermark.png`} alt="The 312 RP" className="w-7 h-7 rounded object-cover" />
-            <span className="font-semibold tracking-tight text-[14px]" style={{ fontFamily: "'Oswald', sans-serif" }}>
-              THE&nbsp;312&nbsp;<span className="text-[#5B8FC7]">RP</span>
+        <div className="max-w-6xl mx-auto px-6 py-2 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <img src={`${ASSET_BASE}assets/logo.png`} alt="The 312 logo" className="w-11 h-11 object-contain" />
+            <span className="font-semibold text-[17px]" style={{ fontFamily: "'Oswald', sans-serif" }}>
+              THE&nbsp;312&nbsp;<span className="text-[#3D97F5]">RP</span>
             </span>
           </div>
           <div className="hidden md:flex items-center gap-6 text-[13px] text-[#8B92A0]">
@@ -1033,49 +1052,45 @@ export default function IllegalHelperSite() {
 
       {/* HERO */}
       <div className="relative overflow-hidden">
-        <div
-          className="absolute inset-0 bg-cover bg-center opacity-60"
-          style={{ backgroundImage: `url('${ASSET_BASE}assets/banner.png')` }}
-        />
-        {/* fade to bg color so text stays readable, heaviest on the left where copy sits */}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#0B0D10] via-[#0B0D10]/85 to-[#0B0D10]/30" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0B0D10] via-transparent to-[#0B0D10]/40" />
+        {/* phones: banner on top. bigger screens: banner on the right, fading into the page behind the text */}
+        <div className="hero-art relative md:absolute md:inset-y-0 md:right-0 aspect-video md:h-full">
+          <img src={`${ASSET_BASE}assets/banner.webp`} alt="The 312 logo over the city skyline" className="w-full h-full object-cover" />
+        </div>
 
-        <div className="relative max-w-6xl mx-auto px-6 pt-16 pb-14">
-          <h1 className="text-5xl md:text-6xl font-bold leading-[1.05] tracking-tight max-w-2xl" style={{ fontFamily: "'Oswald', sans-serif" }}>
+        <div className="relative max-w-6xl mx-auto px-6 pt-6 pb-14 md:py-0 md:min-h-[520px] md:flex md:flex-col md:justify-center">
+          <h1 className="text-5xl md:text-6xl font-semibold leading-[1.1] max-w-md" style={{ fontFamily: "'Oswald', sans-serif" }}>
             The 312 Illegal Wiki
           </h1>
-          <p className="text-[#8B92A0] mt-5 max-w-lg text-[15px] leading-relaxed">
+          <p className="text-[#8B92A0] mt-5 max-w-sm text-[16px] leading-relaxed">
             Browse the supply drop, check what each skill route unlocks, and look up
-            all {COUNTS.Firearms} weapons and {COUNTS.Drugs} products the streets have to offer — before you commit to a run.
+            all {COUNTS.Firearms} weapons and {COUNTS.Drugs} drugs before you commit to a run.
           </p>
           <div className="flex flex-wrap gap-3 mt-8">
-            <a href="#drop" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-[#5B8FC7] text-[#0B0D10] text-[13px] font-semibold hover:bg-[#78A5D6] transition-colors">
+            <a href="#drop" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-[#3D97F5] text-[#0B0D10] text-[13px] font-semibold hover:bg-[#6BB2FA] transition-colors">
               <Dice5 size={15} /> Open supply drop
             </a>
             <a href="#catalog" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md border border-[#2A2F37] text-[13px] font-medium hover:border-[#454b55] transition-colors">
-              <Crosshair size={15} /> View catalog
+              View catalog
             </a>
             <a href="#skills" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md border border-[#2A2F37] text-[13px] font-medium hover:border-[#454b55] transition-colors">
-              <ChevronRight size={15} /> Skill tree
+              Skill tree
             </a>
           </div>
         </div>
       </div>
 
       {/* SUPPLY DROP / ROLL */}
-      <div id="drop" className="border-t border-[#1E2126]">
+      <div id="drop" className="scroll-mt-8 border-t border-[#1E2126]">
         <div className="max-w-6xl mx-auto px-6 py-14">
           <SectionLabel
-            eyebrow="Random Draw"
             title="Supply Drop"
-            desc="Roll against the current tier's pool. Odds are shown by classification — Common through Mythic. Tap any tag for full stats."
+            desc="Pick guns or drugs, then roll. Every item in the pool has the same chance. Click one to see its full stats."
             right={
               <div className="flex flex-col items-end gap-2">
                 <div className="flex gap-1 bg-[#14171C] border border-[#2A2F37] rounded-md p-1">
                   {CATEGORIES.map((c) => (
-                    <button key={c} onClick={() => setRollCat(c)}
-                      className={`px-3 py-1.5 rounded text-[12px] font-medium transition-colors ${rollCat === c ? "bg-[#5B8FC7] text-[#0B0D10]" : "text-[#8B92A0] hover:text-[#EDEEF0]"}`}>
+                    <button key={c} disabled={spinning} onClick={() => setRollCat(c)}
+                      className={`px-3 py-1.5 rounded text-[12px] font-medium transition-colors ${rollCat === c ? "bg-[#3D97F5] text-[#0B0D10]" : "text-[#8B92A0] hover:text-[#EDEEF0]"}`}>
                       {c}
                     </button>
                   ))}
@@ -1083,7 +1098,7 @@ export default function IllegalHelperSite() {
                 {rollCat === "Firearms" && (
                   <div className="flex gap-1 bg-[#14171C] border border-[#2A2F37] rounded-md p-1">
                     {TIERS.map((t) => (
-                      <button key={t} onClick={() => setRollTier(t)}
+                      <button key={t} disabled={spinning} onClick={() => setRollTier(t)}
                         className={`px-3 py-1.5 rounded text-[12px] font-medium transition-colors ${rollTier === t ? "bg-[#2A2F37] text-[#EDEEF0]" : "text-[#8B92A0] hover:text-[#EDEEF0]"}`}>
                         {t}
                       </button>
@@ -1094,45 +1109,72 @@ export default function IllegalHelperSite() {
             }
           />
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 mb-4">
+          <div className="grid grid-cols-4 lg:grid-cols-8 gap-3 mb-6">
             {rollSlots.map((item, idx) =>
               item ? (
-                <EvidenceTag key={idx} item={item} spinning={spinning} onClick={setActiveItem} />
+                <div key={idx} className={`rounded-lg ${landed === idx ? "outline outline-2 outline-offset-4 outline-[#3D97F5]" : ""}`}>
+                  <EvidenceTag item={item} spinning={spinning && landed !== idx} onClick={setActiveItem} />
+                </div>
               ) : (
-                <div key={idx} className="rounded-md border border-dashed border-[#2A2F37] h-[152px]" />
+                <div key={idx} className="aspect-square rounded-lg bg-[#14171C]" />
               )
             )}
           </div>
 
-          <button
-            onClick={rollRandom}
-            disabled={rollPool.length === 0}
-            className="w-full flex items-center justify-center gap-2 py-4 rounded-md bg-[#EDEEF0] text-[#0B0D10] font-semibold text-[14px] tracking-wide hover:bg-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            <Dice5 size={17} className={spinning ? "animate-spin" : ""} />
-            {rollPool.length === 0 ? "No items in this tier yet" : "ROLL RANDOM"}
-          </button>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {DROPS.map((d, i) => {
+              const running = spinning && drop?.id === d.id;
+              return (
+                <button
+                  key={d.id}
+                  onClick={() => startDrop(d)}
+                  disabled={rollPool.length === 0 || spinning}
+                  className={`flex items-center justify-center gap-2 py-4 rounded-md font-semibold text-[15px] transition-colors disabled:cursor-not-allowed ${running ? "" : "disabled:opacity-40"} ${i === 0 ? "col-span-2 bg-[#EDEEF0] text-[#0B0D10] hover:bg-white" : "bg-[#14171C] text-[#EDEEF0] border border-[#2A2F37] hover:border-[#3D97F5]"}`}
+                >
+                  {(i === 0 || running) && <Dice5 size={17} className={running ? "animate-spin" : ""} />}
+                  {running && d.count > 1
+                    ? `Rolling ${Math.min(dropResults.length + (landed === -1 ? 1 : 0), drop.count)} of ${drop.count}`
+                    : d.label}
+                  {!(running && d.count > 1) && <span className="text-[14px] opacity-70">x{d.count}</span>}
+                </button>
+              );
+            })}
+          </div>
+
+          {drop && drop.count > 1 && (
+            <div className="mt-8">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-[24px] font-semibold text-[#EDEEF0]" style={{ fontFamily: "'Oswald', sans-serif" }}>
+                  What you got
+                </h3>
+                <span className="text-[12px] text-[#8B92A0]">{dropResults.length} of {drop.count}</span>
+              </div>
+              <div className="grid grid-cols-3 lg:grid-cols-6 gap-4">
+                {Array.from({ length: drop.count }, (_, i) =>
+                  dropResults[i] ? (
+                    <EvidenceTag key={i} item={dropResults[i]} onClick={setActiveItem} result />
+                  ) : (
+                    <div key={i} className="pb-[50px]"><div className="aspect-square rounded-lg bg-[#101317]" /></div>
+                  )
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
       {/* SKILLS */}
-      <div id="skills" className="border-t border-[#1E2126]">
+      <div id="skills" className="scroll-mt-8 border-t border-[#1E2126]">
         <div className="max-w-6xl mx-auto px-6 py-14">
           <SectionLabel
-            eyebrow="New Roleplayer Helper"
             title="Skill Information"
             desc="Every skill on all three routes, straight from the server config: what it does, the level it opens at, and how many you get to pick when you make your character."
-            right={
-              <div className="text-[11px] font-mono px-2.5 py-1 rounded border border-[#2A2F37] text-[#8B92A0] flex items-center gap-1.5 h-fit">
-                <Shield size={12} /> {Object.keys(SKILLS).length} character paths
-              </div>
-            }
           />
 
           <div className="flex gap-1 bg-[#14171C] border border-[#2A2F37] rounded-md p-1 w-fit mb-6">
             {Object.keys(SKILLS).map((tab) => (
               <button key={tab} onClick={() => setSkillTab(tab)}
-                className={`px-3.5 py-1.5 rounded text-[12.5px] font-medium transition-colors ${skillTab === tab ? "bg-[#5B8FC7] text-[#0B0D10]" : "text-[#8B92A0] hover:text-[#EDEEF0]"}`}>
+                className={`px-3.5 py-1.5 rounded text-[13px] font-medium transition-colors ${skillTab === tab ? "bg-[#3D97F5] text-[#0B0D10]" : "text-[#8B92A0] hover:text-[#EDEEF0]"}`}>
                 {tab}
               </button>
             ))}
@@ -1142,24 +1184,22 @@ export default function IllegalHelperSite() {
             <div className="rounded-md border border-[#2A2F37] bg-[#0E1013]">
               <div className="flex items-center justify-between px-4 py-3 border-b border-[#2A2F37]">
                 <span className="text-[13px] font-semibold text-[#EDEEF0]">{skillTab} skill tree</span>
-                <span className="text-[11px] font-mono text-[#8B92A0]">{SKILLS[skillTab].items.length} skills</span>
+                <span className="text-[12px] text-[#8B92A0]">{SKILLS[skillTab].items.length} skills</span>
               </div>
               <div className="divide-y divide-[#1E2126]">
                 {SKILLS[skillTab].items.map((s) => (
                   <div key={s.id} className="flex gap-4 px-4 py-4">
                     <div className="shrink-0 w-14 text-center">
-                      <div className="text-[9px] font-mono tracking-widest text-[#8B92A0] uppercase">Level</div>
-                      <div className="text-2xl font-bold text-[#5B8FC7] leading-tight" style={{ fontFamily: "'Oswald', sans-serif" }}>{s.level}</div>
+                      <div className="text-[12px] text-[#8B92A0]">Level</div>
+                      <div className="text-2xl font-bold text-[#3D97F5] leading-tight" style={{ fontFamily: "'Oswald', sans-serif" }}>{s.level}</div>
                     </div>
                     <div className="min-w-0">
                       <div className="text-[14px] font-semibold text-[#EDEEF0]">{s.name}</div>
                       <div className="text-[13px] text-[#8B92A0] mt-0.5 leading-relaxed">{s.desc}</div>
-                      <div className="flex gap-1.5 mt-2 flex-wrap">
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-[#2A2F37] text-[#8B92A0]">{s.tag}</span>
+                      <div className="text-[12px] text-[#8B92A0] mt-1.5">
+                        {s.tag}
                         {SKILL_TRACK_COUNT[s.id] > 1 && (
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-[#5B8FC7]/40 text-[#5B8FC7]">
-                            On {SKILL_TRACK_COUNT[s.id]} tracks
-                          </span>
+                          <span className="text-[#3D97F5]"> · On {SKILL_TRACK_COUNT[s.id]} tracks</span>
                         )}
                       </div>
                     </div>
@@ -1180,14 +1220,14 @@ export default function IllegalHelperSite() {
                   ["Exclusive to this track", `${trackSummary.exclusive}`],
                 ].map(([label, value]) => (
                   <div key={label} className="flex items-baseline justify-between gap-3 border-b border-[#1E2126] pb-1.5 last:border-0">
-                    <span className="text-[11.5px] text-[#8B92A0]">{label}</span>
-                    <span className="text-[12px] font-mono text-[#EDEEF0] shrink-0">{value}</span>
+                    <span className="text-[12px] text-[#8B92A0]">{label}</span>
+                    <span className="text-[12px] text-[#EDEEF0] shrink-0">{value}</span>
                   </div>
                 ))}
               </div>
-              <div className="rounded border border-[#5B8FC7]/30 bg-[#5B8FC7]/[0.06] p-3">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-[#5B8FC7] mb-1">Guide note</div>
-                <p className="text-[12.5px] text-[#a8adb8] leading-relaxed">{SKILLS[skillTab].note}</p>
+              <div className="rounded-md bg-[#14171C] p-3">
+                <div className="text-[13px] font-semibold text-[#EDEEF0] mb-1">Guide note</div>
+                <p className="text-[13px] text-[#a8adb8] leading-relaxed">{SKILLS[skillTab].note}</p>
               </div>
             </div>
           </div>
@@ -1195,7 +1235,7 @@ export default function IllegalHelperSite() {
       </div>
 
       {/* CATALOG */}
-      <div id="catalog" className="relative border-t border-[#1E2126] overflow-hidden">
+      <div id="catalog" className="scroll-mt-8 relative border-t border-[#1E2126] overflow-hidden">
         <div
           className="absolute inset-0 bg-cover bg-[position:center_20%] opacity-[0.12]"
           style={{ backgroundImage: `url('${ASSET_BASE}assets/icg_collage_1920x1080.png')` }}
@@ -1204,7 +1244,6 @@ export default function IllegalHelperSite() {
 
         <div className="relative max-w-6xl mx-auto px-6 py-14">
           <SectionLabel
-            eyebrow="All Items + Descriptions"
             title="Weapon & Product Catalog"
             desc="Every weapon in the city, with damage, magazine, fire rate, DPS and time to kill, plus every product and exactly what it does to you, pulled straight from the server files. Click a card for the full breakdown."
           />
@@ -1214,7 +1253,7 @@ export default function IllegalHelperSite() {
               <div className="flex gap-1 bg-[#14171C] border border-[#2A2F37] rounded-md p-1">
                 {["All", ...CATEGORIES].map((c) => (
                   <button key={c} onClick={() => setCatFilter(c)}
-                    className={`px-3.5 py-1.5 rounded text-[12.5px] font-medium transition-colors ${catFilter === c ? "bg-[#5B8FC7] text-[#0B0D10]" : "text-[#8B92A0] hover:text-[#EDEEF0]"}`}>
+                    className={`px-3.5 py-1.5 rounded text-[13px] font-medium transition-colors ${catFilter === c ? "bg-[#3D97F5] text-[#0B0D10]" : "text-[#8B92A0] hover:text-[#EDEEF0]"}`}>
                     {c}
                   </button>
                 ))}
@@ -1222,7 +1261,7 @@ export default function IllegalHelperSite() {
               <div className="flex gap-1 bg-[#14171C] border border-[#2A2F37] rounded-md p-1">
                 {["All", ...KINDS].map((k) => (
                   <button key={k} onClick={() => setKindFilter(k)}
-                    className={`px-3 py-1.5 rounded text-[12.5px] font-medium transition-colors ${kindFilter === k ? "bg-[#2A2F37] text-[#EDEEF0]" : "text-[#8B92A0] hover:text-[#EDEEF0]"}`}>
+                    className={`px-3 py-1.5 rounded text-[13px] font-medium transition-colors ${kindFilter === k ? "bg-[#2A2F37] text-[#EDEEF0]" : "text-[#8B92A0] hover:text-[#EDEEF0]"}`}>
                     {k === "All" ? "Any type" : k}
                   </button>
                 ))}
@@ -1233,8 +1272,8 @@ export default function IllegalHelperSite() {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search items..."
-                className="bg-transparent outline-none text-[13px] text-[#EDEEF0] placeholder:text-[#5b6472] w-full"
+                placeholder="Search"
+                className="bg-transparent outline-none text-[13px] text-[#EDEEF0] placeholder:text-[#8B92A0] w-full"
               />
             </div>
           </div>
@@ -1242,10 +1281,10 @@ export default function IllegalHelperSite() {
           <div className="flex flex-wrap gap-1.5 mb-6">
             {["All", ...CLASS_ORDER].map((c) => (
               <button key={c} onClick={() => setClassFilter(c)}
-                className={`text-[11px] font-mono px-2.5 py-1 rounded border transition-colors ${
+                className={`text-[12px] px-2.5 py-1 rounded border transition-colors ${
                   classFilter === c
-                    ? (c === "All" ? "border-[#5B8FC7] text-[#5B8FC7] bg-[#5B8FC7]/10" : `${CLASS_COLOR[c]} bg-white/[0.06]`)
-                    : "border-[#2A2F37] text-[#5b6472] hover:text-[#8B92A0]"
+                    ? (c === "All" ? "border-[#3D97F5] text-[#3D97F5] bg-[#3D97F5]/10" : `${CLASS_COLOR[c]} bg-white/[0.06]`)
+                    : "border-[#2A2F37] text-[#8B92A0] hover:text-[#8B92A0]"
                 }`}>
                 {c === "All" ? "All rarities" : c}
                 {c !== "All" && (
@@ -1255,7 +1294,7 @@ export default function IllegalHelperSite() {
             ))}
           </div>
 
-          <div className="text-[12px] font-mono text-[#5b6472] mb-4">
+          <div className="text-[12px] text-[#8B92A0] mb-4">
             {filteredCatalog.length} {filteredCatalog.length === 1 ? "item" : "items"}
           </div>
 
@@ -1269,36 +1308,35 @@ export default function IllegalHelperSite() {
                 onClick={() => setActiveItem(item)}
                 className="flex h-full flex-col items-stretch text-left rounded-md border border-[#2A2F37] bg-[#0E1013] overflow-hidden hover:border-[#454b55] transition-colors"
               >
-                <div className="h-28 shrink-0 flex items-center justify-center bg-[#14171C] border-b border-[#2A2F37] overflow-hidden">
-                  <ItemArt item={item} fallbackSize={28} className="w-24 h-24" />
-                </div>
                 <div className="p-4 flex flex-1 flex-col">
-                  <div className="flex items-start justify-between gap-2 mb-1.5">
-                    <span className="text-[14px] font-semibold text-[#EDEEF0] leading-tight">{item.name}</span>
-                    <span className={`shrink-0 text-[10px] font-mono px-1.5 py-0.5 rounded border ${CLASS_COLOR[item.class]}`}>{item.class}</span>
+                  <div className="flex items-center gap-4 mb-3">
+                    {/* the pictures are 100x100, so they're shown close to that to stay sharp */}
+                    <div className="w-28 h-28 shrink-0 flex items-center justify-center rounded-lg bg-[#14171C] overflow-hidden">
+                      <ItemArt item={item} fallbackSize={40} className={item.cat === "Firearms" ? "w-full h-full" : "w-20 h-20"} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[17px] font-semibold text-[#EDEEF0] leading-tight">{item.name}</div>
+                      <div className={`text-[13px] mt-1.5 ${classText(item.class)}`}>{item.class}</div>
+                      <div className="text-[13px] text-[#8B92A0] mt-0.5">
+                        {item.kind ? [item.kind, item.tier].filter(Boolean).join(" · ") : `${item.stats?.consume ?? "Product"} · ${item.stats?.duration ?? ""}`}
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-[11px] font-mono text-[#5b6472] mb-2">
-                    {item.kind ? [item.kind, item.ranked ? `#${item.rank} overall` : item.tier].filter(Boolean).join(" · ") : `${item.stats?.consume ?? "Product"} · ${item.stats?.duration ?? ""}`}
-                  </div>
-                  <p className="text-[12.5px] text-[#8B92A0] leading-relaxed mb-3">{item.desc}</p>
+                  <p className="text-[13px] text-[#8B92A0] leading-relaxed mb-3">{item.desc}</p>
                   {/* mt-auto pins the tag row to the bottom so cards in a row line up */}
-                  <div className="mt-auto flex gap-1.5 flex-wrap">
-                    {item.tags.map((t) => (
-                      <span key={t} className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-[#2A2F37] text-[#8B92A0]">{t}</span>
-                    ))}
-                  </div>
+                  <div className="mt-auto text-[12px] text-[#8B92A0]">{item.tags.join(" · ")}</div>
                 </div>
               </button>
             ))}
             {filteredCatalog.length === 0 && (
-              <div className="col-span-full text-center py-12 text-[#5b6472] text-[13px]">No items match that search.</div>
+              <div className="col-span-full text-center py-12 text-[#8B92A0] text-[13px]">No items match that search.</div>
             )}
           </div>
         </div>
       </div>
 
       <div className="border-t border-[#1E2126] py-8">
-        <div className="max-w-6xl mx-auto px-6 text-[11px] font-mono text-[#5b6472] text-center">
+        <div className="max-w-6xl mx-auto px-6 text-[12px] text-[#8B92A0] text-center">
           THE 312 RP — internal helper, not affiliated with Rockstar Games or Take-Two Interactive.
         </div>
       </div>
